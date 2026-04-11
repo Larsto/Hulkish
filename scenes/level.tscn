@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://bhtf8grywgwqa"]
+
+[ext_resource type="PackedScene" uid="uid://dhsp8ml3uvmvk" path="res://scenes/player.tscn" id="1_2q6dc"]
+
+[node name="Level" type="Node3D" unique_id=679800313]
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=380627198]
+
+[node name="GridMap" type="GridMap" parent="." unique_id=2007421501]
+
+[node name="Player" parent="." unique_id=2144696699 instance=ExtResource("1_2q6dc")]
