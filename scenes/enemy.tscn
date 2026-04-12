@@ -6,6 +6,10 @@
 radius = 0.4
 height = 3.0
 
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_enemy"]
+radius = 0.4
+height = 3.0
+
 [node name="Enemy" type="Node3D" unique_id=1177962928]
 script = ExtResource("1_7p1mj")
 
@@ -15,3 +19,11 @@ mesh = SubResource("CapsuleMesh_7p1mj")
 
 [node name="OmniLight3D" type="OmniLight3D" parent="MeshInstance3D" unique_id=606726070]
 light_energy = 0.5
+
+[node name="Area3D" type="Area3D" parent="." unique_id=500000001]
+position = Vector3(0, 1.5, 0)
+collision_layer = 2
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D" unique_id=500000002]
+shape = SubResource("CapsuleShape3D_enemy")

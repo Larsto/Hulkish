@@ -5,11 +5,31 @@
 [sub_resource type="BoxMesh" id="BoxMesh_3vyb7"]
 size = Vector3(1, 2, 1)
 
+[sub_resource type="BoxMesh" id="BoxMesh_weapon"]
+size = Vector3(0.08, 0.08, 0.6)
+
+[sub_resource type="StandardMaterial3D" id="StdMat_weapon"]
+albedo_color = Color(0.3, 0.3, 0.3, 1)
+
+[sub_resource type="StandardMaterial3D" id="StdMat_highlight"]
+albedo_color = Color(1, 0.2, 0.2, 1)
+emission_enabled = true
+emission = Color(1, 0.1, 0.1, 1)
+emission_energy_multiplier = 0.6
+
 [node name="Player" type="Node3D" unique_id=2144696699]
 script = ExtResource("1_3vyb7")
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=1473959332]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+
+[node name="Weapon" type="Node3D" parent="Camera3D" unique_id=600000001]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, -0.35, -0.2)
+
+[node name="WeaponMesh" type="MeshInstance3D" parent="Camera3D/Weapon" unique_id=600000002]
+position = Vector3(0, 0, -0.3)
+mesh = SubResource("BoxMesh_weapon")
+surface_material_override/0 = SubResource("StdMat_weapon")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=512431876]
 mesh = SubResource("BoxMesh_3vyb7")
