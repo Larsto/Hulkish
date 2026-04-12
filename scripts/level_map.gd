@@ -4,7 +4,7 @@ var _walls: Dictionary = {} # Vector2i -> true
 var _astar: AStarGrid2D
 
 func setup(grid_map: GridMap) -> void:
-	for cell in grid_map.get_used_cells_by_item(0):  # item 0 = Wall only
+	for cell in grid_map.get_used_cells_by_item(0): # item 0 = Wall only
 		add_wall(Vector2i(cell.x, cell.z))
 	_build_astar()
 
@@ -43,7 +43,13 @@ func get_step_toward(from: Vector2i, to: Vector2i) -> Vector2i:
 	return path[1]
 
 func is_walkable(cell: Vector2i) -> bool:
-	return not _walls.has(cell) and not _has_enemy_at(cell) and cell != Player.grid_pos
+	return not _walls.has(cell) and not _has_enemy_at(cell) and not _has_marine_at(cell)
+
+func _has_marine_at(cell: Vector2i) -> bool:
+	for member in SquadManager.members:
+		if is_instance_valid(member) and member.grid_pos == cell:
+			return true
+	return false
 
 func add_wall(cell: Vector2i) -> void:
 	_walls[cell] = true

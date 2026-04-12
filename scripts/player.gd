@@ -2,20 +2,33 @@ extends Node3D
 
 enum Facing {NORTH, EAST, SOUTH, WEST}
 
-var grid_pos := Vector2i(0, 0)
+@export var grid_pos := Vector2i(0, 0)
 var facing := Facing.NORTH
 var is_moving := false
 
 var max_hp: int = 10
 var hp: int = 10
 var shoot_damage: int = 2
-var shoot_range: int = 8  # max cells the shot travels
+var shoot_range: int = 8
 
 signal hp_changed(new_hp: int, max_hp: int)
-signal player_died
+signal member_died(member: Node3D)
 
 func _ready() -> void:
+	hp = max_hp
 	position = Grid.grid_to_world(grid_pos)
+	SquadManager.register(self)
+	SquadManager.active_changed.connect(_on_active_changed)
+	# Only the first registered member starts as active camera
+	_update_camera()
+
+func _update_camera() -> void:
+	var cam := get_node_or_null("Camera3D")
+	if cam:
+		cam.current = (SquadManager.active_member == self)
+
+func _on_active_changed(_new_member: Node3D) -> void:
+	_update_camera()
 
 const DIR_VECTORS := {
 	Facing.NORTH: Vector2i(0, -1),
@@ -25,6 +38,9 @@ const DIR_VECTORS := {
 }
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Only the active squad member accepts input
+	if SquadManager.active_member != self:
+		return
 	if is_moving:
 		return
 	if event.is_action_pressed("move_forward"):
@@ -46,22 +62,49 @@ func take_damage(amount: int) -> void:
 	hp -= amount
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0:
-		player_died.emit()
+		SquadManager.unregister(self )
+		member_died.emit(self )
+		queue_free()
 
 func shoot() -> void:
 	var dir: Vector2i = DIR_VECTORS[facing]
 	for i in range(1, shoot_range + 1):
 		var cell: Vector2i = grid_pos + dir * i
 		# Stop at walls
-		if not LevelMap.is_walkable(cell) and not _enemy_at(cell):
+		if _walls_block(cell):
+			break
+		# Stop at squad members (can't shoot through them)
+		if _marine_at(cell):
 			break
 		var enemy := _enemy_at(cell)
 		if enemy:
 			enemy.take_damage(shoot_damage)
 			TurnManager.end_player_turn()
 			return
-	# Shot hit nothing — still costs a turn
 	TurnManager.end_player_turn()
+
+func _walls_block(cell: Vector2i) -> bool:
+	return not LevelMap.is_walkable(cell) and not _enemy_at(cell) and not _marine_at(cell)
+
+func _marine_at(cell: Vector2i) -> bool:
+	for member in SquadManager.members:
+		if member != self and member.grid_pos == cell:
+			return true
+	return false
+
+# Called by TurnManager after enemies act — fires at any enemy in line of sight
+func do_overwatch() -> void:
+	if hp <= 0:
+		return
+	var dir: Vector2i = DIR_VECTORS[facing]
+	for i in range(1, shoot_range + 1):
+		var cell: Vector2i = grid_pos + dir * i
+		if not LevelMap.is_walkable(cell) and not _enemy_at(cell):
+			break
+		var enemy := _enemy_at(cell)
+		if enemy:
+			enemy.take_damage(shoot_damage)
+			return
 
 func _enemy_at(cell: Vector2i) -> Node:
 	for enemy in get_tree().get_nodes_in_group("enemies"):

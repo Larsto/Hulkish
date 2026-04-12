@@ -2,7 +2,7 @@ extends Node3D
 
 @export var enemy_scene: PackedScene
 @export var grid_map: GridMap
-@export var spawn_tile_id: int = 1  # MeshLibrary item ID used to mark spawn cells
+@export var spawn_tile_id: int = 1 # MeshLibrary item ID used to mark spawn cells
 @export var max_enemies: int = 3
 @export var spawn_every_turns: int = 5
 
@@ -41,6 +41,6 @@ func _find_spawn_cell() -> Vector2i:
 	var cells := _spawn_cells.duplicate()
 	cells.shuffle()
 	for cell in cells:
-		if LevelMap.is_walkable(cell) and cell != Player.grid_pos:
+		if LevelMap.is_walkable(cell):
 			return cell
 	return Vector2i(-9999, -9999)
