@@ -6,6 +6,14 @@ var grid_pos := Vector2i(0, 0)
 var facing := Facing.NORTH
 var is_moving := false
 
+var max_hp: int = 10
+var hp: int = 10
+var shoot_damage: int = 2
+var shoot_range: int = 8  # max cells the shot travels
+
+signal hp_changed(new_hp: int, max_hp: int)
+signal player_died
+
 func _ready() -> void:
 	position = Grid.grid_to_world(grid_pos)
 
@@ -31,6 +39,35 @@ func _unhandled_input(event: InputEvent) -> void:
 		turn(-1)
 	elif event.is_action_pressed("turn_right"):
 		turn(1)
+	elif event.is_action_pressed("shoot"):
+		shoot()
+
+func take_damage(amount: int) -> void:
+	hp -= amount
+	hp_changed.emit(hp, max_hp)
+	if hp <= 0:
+		player_died.emit()
+
+func shoot() -> void:
+	var dir: Vector2i = DIR_VECTORS[facing]
+	for i in range(1, shoot_range + 1):
+		var cell: Vector2i = grid_pos + dir * i
+		# Stop at walls
+		if not LevelMap.is_walkable(cell) and not _enemy_at(cell):
+			break
+		var enemy := _enemy_at(cell)
+		if enemy:
+			enemy.take_damage(shoot_damage)
+			TurnManager.end_player_turn()
+			return
+	# Shot hit nothing — still costs a turn
+	TurnManager.end_player_turn()
+
+func _enemy_at(cell: Vector2i) -> Node:
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if enemy.grid_pos == cell:
+			return enemy
+	return null
 
 func try_move(dir: Vector2i) -> void:
 	var target := grid_pos + dir
@@ -42,7 +79,7 @@ func try_move(dir: Vector2i) -> void:
 
 func turn(delta: int) -> void:
 	facing = (facing + delta + 4) % 4 as Facing
-	_animate_turn()
+	_animate_turn(delta)
 	TurnManager.end_player_turn()
 
 func _animate_move(target_world: Vector3) -> void:
@@ -51,9 +88,9 @@ func _animate_move(target_world: Vector3) -> void:
 	tween.tween_property(self , "position", target_world, 0.15)
 	tween.tween_callback(func(): is_moving = false)
 
-func _animate_turn() -> void:
+func _animate_turn(delta: int) -> void:
 	is_moving = true
-	var target_rot := facing * -PI / 2.0
+	var target_rot := rotation.y + delta * -PI / 2.0
 	var tween := create_tween()
 	tween.tween_property(self , "rotation:y", target_rot, 0.12)
 	tween.tween_callback(func(): is_moving = false)

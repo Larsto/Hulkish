@@ -2,5 +2,16 @@
 
 [ext_resource type="Script" uid="uid://dlt0x2xgupmd4" path="res://scripts/enemy.gd" id="1_7p1mj"]
 
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_7p1mj"]
+radius = 0.4
+height = 3.0
+
 [node name="Enemy" type="Node3D" unique_id=1177962928]
 script = ExtResource("1_7p1mj")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=437846732]
+position = Vector3(0, 1.5, 0)
+mesh = SubResource("CapsuleMesh_7p1mj")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="MeshInstance3D" unique_id=606726070]
+light_energy = 0.5

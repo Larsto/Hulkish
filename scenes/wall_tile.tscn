@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://dx7t6xt08cgjr"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_a45x1"]
+size = Vector3(3, 3, 3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_qevof"]
+size = Vector3(1.5, 1.5, 1.5)
+
+[node name="WallTile" type="Node3D" unique_id=836302510]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=689101453]
+mesh = SubResource("BoxMesh_a45x1")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="MeshInstance3D" unique_id=1465558629]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="MeshInstance3D/StaticBody3D" unique_id=2119579682]
+shape = SubResource("BoxShape3D_qevof")

@@ -1,17 +1,49 @@
 extends Node
 
-@export var grid_map: GridMap
-
 var _walls: Dictionary = {} # Vector2i -> true
+var _astar: AStarGrid2D
 
-func _ready() -> void:
-	if grid_map == null:
-		return
-	for cell in grid_map.get_used_cells():
+func setup(grid_map: GridMap) -> void:
+	for cell in grid_map.get_used_cells_by_item(0):  # item 0 = Wall only
 		add_wall(Vector2i(cell.x, cell.z))
+	_build_astar()
+
+func _build_astar() -> void:
+	if _walls.is_empty():
+		return
+	# Compute bounding box from wall cells
+	var keys := _walls.keys()
+	var min_x: int = keys[0].x
+	var max_x: int = keys[0].x
+	var min_z: int = keys[0].y
+	var max_z: int = keys[0].y
+	for cell: Vector2i in keys:
+		min_x = min(min_x, cell.x)
+		max_x = max(max_x, cell.x)
+		min_z = min(min_z, cell.y)
+		max_z = max(max_z, cell.y)
+	_astar = AStarGrid2D.new()
+	_astar.region = Rect2i(min_x - 1, min_z - 1, max_x - min_x + 3, max_z - min_z + 3)
+	_astar.cell_size = Vector2(1, 1)
+	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	_astar.update()
+	for cell: Vector2i in _walls.keys():
+		_astar.set_point_solid(cell, true)
+
+# Returns the next cell to step into when moving from 'from' toward 'to'.
+# Returns Vector2i(-9999, -9999) if no path exists.
+func get_step_toward(from: Vector2i, to: Vector2i) -> Vector2i:
+	if _astar == null:
+		return Vector2i(-9999, -9999)
+	if not _astar.region.has_point(from) or not _astar.region.has_point(to):
+		return Vector2i(-9999, -9999)
+	var path := _astar.get_id_path(from, to)
+	if path.size() < 2:
+		return Vector2i(-9999, -9999)
+	return path[1]
 
 func is_walkable(cell: Vector2i) -> bool:
-	return not _walls.has(cell) and not _has_enemy_at(cell)
+	return not _walls.has(cell) and not _has_enemy_at(cell) and cell != Player.grid_pos
 
 func add_wall(cell: Vector2i) -> void:
 	_walls[cell] = true
