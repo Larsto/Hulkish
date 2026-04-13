@@ -5,6 +5,9 @@ var _door_cells: Dictionary = {} # Vector2i -> Door node (closed doors)
 var _astar: AStarGrid2D
 
 func setup(grid_map: GridMap) -> void:
+	_walls.clear()
+	_door_cells.clear()
+	_astar = null
 	for cell in grid_map.get_used_cells_by_item(0): # item 0 = Wall only
 		add_wall(Vector2i(cell.x, cell.z))
 	_build_astar()
@@ -81,6 +84,6 @@ func get_door_at(cell: Vector2i) -> Node:
 
 func _has_enemy_at(cell: Vector2i) -> bool:
 	for enemy in get_tree().get_nodes_in_group("enemies"):
-		if enemy.grid_pos == cell:
+		if is_instance_valid(enemy) and enemy.grid_pos == cell:
 			return true
 	return false

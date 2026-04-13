@@ -154,9 +154,25 @@ func take_damage(amount: int) -> void:
 	hp -= amount
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0:
-		SquadManager.unregister(self )
-		member_died.emit(self )
-		queue_free()
+		_play_sound_at_self("res://audio/player_death.wav")
+		SquadManager.unregister(self)
+		member_died.emit(self)
+		if self == Player:
+			visible = false  # autoload — can't be freed, just hide
+		else:
+			queue_free()
+	else:
+		_play_sound_at_self("res://audio/player_hurt.wav")
+
+func _play_sound_at_self(path: String) -> void:
+	var snd := AudioStreamPlayer3D.new()
+	snd.stream = load(path)
+	snd.max_distance = 40.0
+	snd.attenuation_model = AudioStreamPlayer3D.ATTENUATION_LOGARITHMIC
+	get_tree().current_scene.add_child(snd)
+	snd.global_position = global_position
+	snd.play()
+	snd.finished.connect(func(): if is_instance_valid(snd): snd.queue_free())
 
 func shoot_at_mouse(mouse_pos: Vector2) -> void:
 	var cam := get_node_or_null("Camera3D") as Camera3D
@@ -170,6 +186,17 @@ func shoot_at_mouse(mouse_pos: Vector2) -> void:
 	query.collide_with_areas = true
 	var result := space.intersect_ray(query)
 	if result.is_empty():
+		# Nothing targeted — fire into empty space until a wall stops the bullet
+		var weapon_miss := get_node_or_null("Camera3D/Weapon") as Node3D
+		var miss_muzzle: Vector3
+		if weapon_miss:
+			miss_muzzle = weapon_miss.global_position + weapon_miss.global_transform.basis.z * -0.6
+		else:
+			miss_muzzle = cam.global_position + cam.global_transform.basis.z * -0.5
+		var ray_dir := cam.project_ray_normal(mouse_pos)
+		var miss_end := _trace_to_wall(miss_muzzle, ray_dir)
+		await _fire_projectile(miss_muzzle, miss_end)
+		TurnManager.end_player_turn()
 		return
 	var hit_node: Node = result["collider"].get_parent()
 	# Check objectives first — no arc restriction
@@ -214,6 +241,16 @@ func shoot_at_mouse(mouse_pos: Vector2) -> void:
 	TurnManager.end_player_turn()
 
 func _fire_projectile(from: Vector3, to: Vector3) -> void:
+	# Gunshot sound
+	var snd := AudioStreamPlayer3D.new()
+	snd.stream = load("res://audio/gunshot.wav")
+	snd.max_distance = 40.0
+	snd.attenuation_model = AudioStreamPlayer3D.ATTENUATION_LOGARITHMIC
+	get_tree().current_scene.add_child(snd)
+	snd.global_position = from
+	snd.play()
+	snd.finished.connect(func(): if is_instance_valid(snd): snd.queue_free())
+
 	# Muzzle flash — brief bright light at the gun barrel
 	var flash := OmniLight3D.new()
 	flash.top_level = true
@@ -250,7 +287,20 @@ func _fire_projectile(from: Vector3, to: Vector3) -> void:
 	var tween := get_tree().create_tween()
 	tween.tween_property(bullet, "global_position", to, 0.2)
 	await tween.finished
-	bullet.queue_free()
+	if is_instance_valid(bullet):
+		bullet.queue_free()
+
+func _trace_to_wall(from: Vector3, direction: Vector3) -> Vector3:
+	# Walk along the ray in per-cell steps; stop just before the first blocked cell.
+	var step := Grid.CELL_SIZE
+	var prev := from
+	for i in range(1, shoot_range + 1):
+		var pos := from + direction * step * i
+		var cell := Vector2i(floori(pos.x / Grid.CELL_SIZE), floori(pos.z / Grid.CELL_SIZE))
+		if LevelMap._walls.has(cell):
+			return prev
+		prev = pos
+	return prev
 
 func _has_clear_line(from: Vector2i, to: Vector2i) -> bool:
 	var dir := (to - from)
@@ -336,8 +386,17 @@ func turn(delta: int) -> void:
 	_animate_turn(delta)
 	TurnManager.end_player_turn()
 
+func reset_state() -> void:
+	facing = Facing.NORTH
+	rotation = Vector3.ZERO
+	hp = max_hp
+	is_moving = false
+	visible = true
+	hp_changed.emit(hp, max_hp)
+
 func _animate_move(target_world: Vector3) -> void:
 	is_moving = true
+	_play_sound_at_self("res://audio/player_move.ogg")
 	var tween := create_tween()
 	tween.tween_property(self , "position", target_world, 0.15)
 	tween.tween_callback(func(): is_moving = false)

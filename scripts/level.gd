@@ -13,6 +13,9 @@ extends Node3D
 @export var objective_scene: PackedScene
 
 func _ready() -> void:
+	SquadManager.reset()
+	Player.reset_state()
+	SquadManager.register(Player)
 	LevelMap.setup(grid_map)
 	_spawn_floors_and_ceilings()
 	_spawn_ceiling_lights()
@@ -74,27 +77,25 @@ func _spawn_floors_and_ceilings() -> void:
 func _spawn_ceiling_lights() -> void:
 	for cell3 in grid_map.get_used_cells_by_item(light_tile_id):
 		grid_map.set_cell_item(cell3, -1)
-		var world_x := cell3.x * 3.0 + 1.5
-		var world_z := cell3.z * 3.0 + 1.5
+		var center := Grid.grid_to_world(Vector2i(cell3.x, cell3.z))
 
-		# Emissive bulb mesh
+		# Flat emissive disc flush with ceiling
 		var bulb_mat := StandardMaterial3D.new()
 		bulb_mat.albedo_color = Color(1.0, 0.95, 0.7, 1)
 		bulb_mat.emission_enabled = true
 		bulb_mat.emission = Color(1.0, 0.95, 0.7, 1)
 		bulb_mat.emission_energy_multiplier = 4.0
-		var bulb_mesh := SphereMesh.new()
-		bulb_mesh.radius = 0.2
-		bulb_mesh.height = 0.4
+		var bulb_mesh := BoxMesh.new()
+		bulb_mesh.size = Vector3(1.2, 0.02, 1.2)
 		bulb_mesh.material = bulb_mat
 		var bulb_mi := MeshInstance3D.new()
 		bulb_mi.mesh = bulb_mesh
-		bulb_mi.position = Vector3(world_x, 2.8, world_z)
+		bulb_mi.position = Vector3(center.x, 2.99, center.z)
 		add_child(bulb_mi)
 
 		# OmniLight with shadows for pool-of-light effect
 		var light := OmniLight3D.new()
-		light.position = Vector3(world_x, 2.7, world_z)
+		light.position = Vector3(center.x, 2.7, center.z)
 		light.light_color = Color(1.0, 0.92, 0.72, 1)
 		light.light_energy = 2.5
 		light.omni_range = 7.0

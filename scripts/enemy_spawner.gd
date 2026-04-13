@@ -36,6 +36,10 @@ func try_spawn() -> void:
 	enemy.grid_pos = spawn_cell
 	get_parent().add_child(enemy)
 	enemy.add_to_group("enemies")
+	# Randomise HP: weak(2-4) or normal(5-7)
+	var new_hp: int = randi_range(2, 4) if randi_range(0, 1) == 0 else randi_range(5, 7)
+	enemy.max_hp = new_hp
+	enemy.hp = new_hp
 
 func _find_spawn_cell() -> Vector2i:
 	var cells := _spawn_cells.duplicate()

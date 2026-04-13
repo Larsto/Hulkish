@@ -11,6 +11,11 @@ var active_member: Node3D:
 		return members[active_index]
 
 signal active_changed(new_member: Node3D)
+signal all_dead
+
+func reset() -> void:
+	members.clear()
+	active_index = 0
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("select_marine_1"):
@@ -37,6 +42,7 @@ func unregister(member: Node3D) -> void:
 	members.remove_at(idx)
 	if members.is_empty():
 		active_index = 0
+		all_dead.emit()
 		return
 	# If the removed member was before or at active_index, shift it back
 	if idx <= active_index:

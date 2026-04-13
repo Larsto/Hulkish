@@ -23,6 +23,7 @@ func _ready() -> void:
 	await get_tree().process_frame # wait so viewport size is known
 	_build_ui()
 	SquadManager.active_changed.connect(_on_active_changed)
+	SquadManager.all_dead.connect(show_game_over)
 	await get_tree().process_frame
 	_on_active_changed(SquadManager.active_member)
 
@@ -130,7 +131,8 @@ func _build_ui() -> void:
 	_build_map_overlay(root)
 
 func _build_map_overlay(root: Control) -> void:
-	const MAP_SIZE := 500
+	var screen := get_viewport().get_visible_rect().size
+	var map_size := int(screen.y * 0.70)
 	_map_overlay = Control.new()
 	_map_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_map_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -149,10 +151,10 @@ func _build_map_overlay(root: Control) -> void:
 	_map_canvas.anchor_top = 0.5
 	_map_canvas.anchor_right = 0.5
 	_map_canvas.anchor_bottom = 0.5
-	_map_canvas.offset_left = -MAP_SIZE / 2.0
-	_map_canvas.offset_top = -MAP_SIZE / 2.0
-	_map_canvas.offset_right = MAP_SIZE / 2.0
-	_map_canvas.offset_bottom = MAP_SIZE / 2.0
+	_map_canvas.offset_left = -map_size / 2.0
+	_map_canvas.offset_top = -map_size / 2.0
+	_map_canvas.offset_right = map_size / 2.0
+	_map_canvas.offset_bottom = map_size / 2.0
 	_map_overlay.add_child(_map_canvas)
 
 	var hint := Label.new()
@@ -242,20 +244,74 @@ func _on_active_changed(_active: Node) -> void:
 			entry.slot.visible = false
 
 func show_win() -> void:
+	get_tree().paused = true
+	_show_end_screen("MISSION COMPLETE", Color(0.4, 0.85, 1.0), true)
+
+func show_game_over() -> void:
+	get_tree().paused = true
+	_show_end_screen("SQUAD ELIMINATED", Color(0.9, 0.15, 0.1), false)
+
+func _show_end_screen(title: String, title_color: Color, is_win: bool) -> void:
 	var screen := get_viewport().get_visible_rect().size
+	var root := get_children()[0]
+
 	var overlay := ColorRect.new()
-	overlay.color = Color(0, 0, 0, 0.75)
+	overlay.color = Color(0, 0, 0, 0.82)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	get_children()[0].add_child(overlay)
+	root.add_child(overlay)
+
+	var vbox := VBoxContainer.new()
+	vbox.process_mode = Node.PROCESS_MODE_ALWAYS
+	vbox.anchor_left = 0.5
+	vbox.anchor_top = 0.5
+	vbox.anchor_right = 0.5
+	vbox.anchor_bottom = 0.5
+	vbox.offset_left = -300
+	vbox.offset_right = 300
+	vbox.offset_top = -120
+	vbox.offset_bottom = 120
+	vbox.add_theme_constant_override("separation", 20)
+	root.add_child(vbox)
+
 	var lbl := Label.new()
-	lbl.text = "MISSION COMPLETE"
+	lbl.text = title
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	lbl.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
-	lbl.add_theme_font_size_override("font_size", int(screen.y * 0.08))
+	lbl.add_theme_color_override("font_color", title_color)
+	lbl.add_theme_font_size_override("font_size", int(screen.y * 0.07))
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	get_children()[0].add_child(lbl)
-	# Pause the game after a short delay
-	get_tree().create_timer(2.0).timeout.connect(func(): get_tree().paused = true)
+	vbox.add_child(lbl)
+
+	var btn_style := func(btn: Button) -> void:
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(0.08, 0.12, 0.18)
+		s.border_color = title_color
+		s.set_border_width_all(2)
+		s.set_corner_radius_all(4)
+		btn.add_theme_stylebox_override("normal", s)
+		var sh := StyleBoxFlat.new()
+		sh.bg_color = Color(0.15, 0.22, 0.32)
+		sh.border_color = title_color
+		sh.set_border_width_all(2)
+		sh.set_corner_radius_all(4)
+		btn.add_theme_stylebox_override("hover", sh)
+		btn.add_theme_color_override("font_color", title_color)
+		btn.add_theme_font_size_override("font_size", int(screen.y * 0.035))
+		btn.custom_minimum_size = Vector2(260, 52)
+
+	var retry_lbl := "RETRY" if not is_win else "PLAY AGAIN"
+	var retry_btn := Button.new()
+	retry_btn.text = retry_lbl
+	retry_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	btn_style.call(retry_btn)
+	retry_btn.pressed.connect(func():
+		get_tree().paused = false
+		get_tree().reload_current_scene())
+	vbox.add_child(retry_btn)
+
+	var quit_btn := Button.new()
+	quit_btn.text = "QUIT"
+	quit_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	btn_style.call(quit_btn)
+	quit_btn.pressed.connect(func(): get_tree().quit())
+	vbox.add_child(quit_btn)
