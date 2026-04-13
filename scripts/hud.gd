@@ -1,0 +1,177 @@
+extends CanvasLayer
+
+const PANEL_WIDTH := 256
+const PANEL_HEIGHT := 144
+const PANEL_MARGIN := 8
+const HP_BAR_HEIGHT := 14
+
+# Each entry: {slot, panel, viewport, camera, name_label, hp_bar, member}
+var _panels: Array = []
+
+# Active marine display
+var _active_name_label: Label
+var _active_hp_bar: ProgressBar
+var _active_member: Node = null
+
+func _ready() -> void:
+	_build_ui()
+	SquadManager.active_changed.connect(_on_active_changed)
+	await get_tree().process_frame
+	_on_active_changed(SquadManager.active_member)
+
+func _build_ui() -> void:
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	# --- Inactive marine panels (top-center) ---
+	var total_width := 3 * (PANEL_WIDTH + PANEL_MARGIN) - PANEL_MARGIN
+	var slot_height := PANEL_HEIGHT + 4 + HP_BAR_HEIGHT
+
+	var hbox := HBoxContainer.new()
+	hbox.anchor_left = 0.5
+	hbox.anchor_top = 0.0
+	hbox.anchor_right = 0.5
+	hbox.anchor_bottom = 0.0
+	hbox.offset_left = -total_width / 2
+	hbox.offset_top = PANEL_MARGIN
+	hbox.offset_bottom = PANEL_MARGIN + slot_height
+	hbox.offset_right = total_width / 2
+	hbox.add_theme_constant_override("separation", PANEL_MARGIN)
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hbox)
+
+	for i in 3:
+		var slot := VBoxContainer.new()
+		slot.custom_minimum_size = Vector2(PANEL_WIDTH, slot_height)
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.visible = false
+		slot.add_theme_constant_override("separation", 4)
+
+		var panel := PanelContainer.new()
+		panel.custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		var container := SubViewportContainer.new()
+		container.stretch = true
+		container.custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
+		container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		var viewport := SubViewport.new()
+		viewport.size = Vector2i(PANEL_WIDTH, PANEL_HEIGHT)
+		viewport.own_world_3d = false
+		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		viewport.transparent_bg = false
+
+		var cam := Camera3D.new()
+		cam.fov = 75
+		viewport.add_child(cam)
+		container.add_child(viewport)
+		panel.add_child(container)
+		slot.add_child(panel)
+
+		var name_label := Label.new()
+		name_label.text = "MARINE"
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
+		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(name_label)
+
+		var hp_bar := _make_hp_bar(PANEL_WIDTH)
+		slot.add_child(hp_bar)
+		hbox.add_child(slot)
+
+		_panels.append({
+			"slot": slot,
+			"panel": panel,
+			"viewport": viewport,
+			"camera": cam,
+			"name_label": name_label,
+			"hp_bar": hp_bar,
+			"member": null
+		})
+
+	# --- Active marine HP display (bottom-left) ---
+	var active_box := VBoxContainer.new()
+	active_box.anchor_left = 0.0
+	active_box.anchor_top = 1.0
+	active_box.anchor_right = 0.0
+	active_box.anchor_bottom = 1.0
+	active_box.offset_left = PANEL_MARGIN
+	active_box.offset_top = -(PANEL_MARGIN + 14 + 4 + HP_BAR_HEIGHT)
+	active_box.offset_bottom = -PANEL_MARGIN
+	active_box.offset_right = PANEL_MARGIN + 200
+	active_box.add_theme_constant_override("separation", 4)
+	active_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(active_box)
+
+	_active_name_label = Label.new()
+	_active_name_label.text = "MARINE 1"
+	_active_name_label.add_theme_color_override("font_color", Color(1.0, 1.0, 0.5))
+	_active_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	active_box.add_child(_active_name_label)
+
+	_active_hp_bar = _make_hp_bar(200)
+	active_box.add_child(_active_hp_bar)
+
+func _make_hp_bar(width: int) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(width, HP_BAR_HEIGHT)
+	bar.min_value = 0
+	bar.max_value = 10
+	bar.value = 10
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Green fill style
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.1, 0.8, 0.1)
+	bar.add_theme_stylebox_override("fill", fill)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.15, 0.15, 0.15)
+	bar.add_theme_stylebox_override("background", bg)
+	return bar
+
+func _process(_delta: float) -> void:
+	# Sync inactive marine camera transforms and HP bars
+	for entry in _panels:
+		if entry.member == null or not is_instance_valid(entry.member):
+			continue
+		var marine_cam := entry.member.get_node_or_null("Camera3D") as Camera3D
+		if marine_cam:
+			entry.camera.global_transform = marine_cam.global_transform
+			entry.camera.fov = marine_cam.fov
+		entry.hp_bar.max_value = entry.member.max_hp
+		entry.hp_bar.value = entry.member.hp
+
+	# Sync active marine HP bar
+	if _active_member != null and is_instance_valid(_active_member):
+		_active_hp_bar.max_value = _active_member.max_hp
+		_active_hp_bar.value = _active_member.hp
+
+func _on_active_changed(_active: Node) -> void:
+	_active_member = SquadManager.active_member
+	if _active_member != null and is_instance_valid(_active_member):
+		var idx: int = SquadManager.members.find(_active_member)
+		_active_name_label.text = "MARINE %d" % (idx + 1)
+		_active_hp_bar.max_value = _active_member.max_hp
+		_active_hp_bar.value = _active_member.hp
+
+	var inactive: Array = []
+	for m in SquadManager.members:
+		if is_instance_valid(m) and m != SquadManager.active_member:
+			inactive.append(m)
+
+	for i in _panels.size():
+		var entry = _panels[i]
+		if i < inactive.size():
+			var m: Node = inactive[i]
+			entry.member = m
+			var idx: int = SquadManager.members.find(m)
+			entry.name_label.text = "MARINE %d" % (idx + 1)
+			entry.hp_bar.max_value = m.max_hp
+			entry.hp_bar.value = m.hp
+			entry.slot.visible = true
+		else:
+			entry.member = null
+			entry.slot.visible = false
