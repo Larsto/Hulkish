@@ -41,6 +41,16 @@ emission_energy_multiplier = 2.0
 material = SubResource("StdMat_objmarker")
 size = Vector3(1.5, 1.5, 1.5)
 
+[sub_resource type="StandardMaterial3D" id="StdMat_light"]
+albedo_color = Color(1, 0.95, 0.7, 1)
+emission_enabled = true
+emission = Color(1, 0.95, 0.7, 1)
+emission_energy_multiplier = 4.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_light"]
+material = SubResource("StdMat_light")
+size = Vector3(3, 3, 3)
+
 [resource]
 item/0/name = "Wall"
 item/0/mesh = SubResource("BoxMesh_fxr3x")
@@ -98,3 +108,10 @@ item/7/mesh_cast_shadow = 1
 item/7/shapes = []
 item/7/navigation_mesh_transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 item/7/navigation_layers = 1
+item/8/name = "CeilingLight"
+item/8/mesh = SubResource("BoxMesh_light")
+item/8/mesh_transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+item/8/mesh_cast_shadow = 1
+item/8/shapes = []
+item/8/navigation_mesh_transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+item/8/navigation_layers = 1

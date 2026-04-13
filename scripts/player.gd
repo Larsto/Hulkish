@@ -214,6 +214,17 @@ func shoot_at_mouse(mouse_pos: Vector2) -> void:
 	TurnManager.end_player_turn()
 
 func _fire_projectile(from: Vector3, to: Vector3) -> void:
+	# Muzzle flash — brief bright light at the gun barrel
+	var flash := OmniLight3D.new()
+	flash.top_level = true
+	flash.light_color = Color(1.0, 0.75, 0.3, 1)
+	flash.light_energy = 8.0
+	flash.omni_range = 5.0
+	get_tree().current_scene.add_child(flash)
+	flash.global_position = from
+	get_tree().create_timer(0.07).timeout.connect(func(): if is_instance_valid(flash): flash.queue_free())
+
+	# Bullet with trailing light
 	var bullet := Node3D.new()
 	bullet.top_level = true
 	var mesh := MeshInstance3D.new()
@@ -224,11 +235,16 @@ func _fire_projectile(from: Vector3, to: Vector3) -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(1.0, 0.85, 0.2)
 	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.5, 0.0)
+	mat.emission = Color(1.0, 0.5, 0.0, 1)
 	mat.emission_energy_multiplier = 6.0
 	mesh.mesh = sphere
 	mesh.material_override = mat
 	bullet.add_child(mesh)
+	var blight := OmniLight3D.new()
+	blight.light_color = Color(1.0, 0.7, 0.2, 1)
+	blight.light_energy = 3.0
+	blight.omni_range = 4.0
+	bullet.add_child(blight)
 	get_tree().current_scene.add_child(bullet)
 	bullet.global_position = from
 	var tween := get_tree().create_tween()
