@@ -6,9 +6,11 @@ enum Facing {NORTH, EAST, SOUTH, WEST}
 var facing := Facing.NORTH
 var is_moving := false
 
+var squad_number: int = 0 # assigned once at registration, never changes
 var max_hp: int = 10
 var hp: int = 10
 var shoot_damage: int = 2
+var melee_damage: int = 4
 var shoot_range: int = 8
 
 signal hp_changed(new_hp: int, max_hp: int)
@@ -22,7 +24,7 @@ func _ready() -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3(0.08, 0.08, 0.55)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.1, 0.1, 0.08)  # near-black gunmetal
+	mat.albedo_color = Color(0.1, 0.1, 0.08) # near-black gunmetal
 	_tp_weapon.mesh = box
 	_tp_weapon.material_override = mat
 	_tp_weapon.position = Vector3(0.28, 1.25, -0.25)
@@ -155,10 +157,10 @@ func take_damage(amount: int) -> void:
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0:
 		_play_sound_at_self("res://audio/player_death.wav")
-		SquadManager.unregister(self)
-		member_died.emit(self)
+		SquadManager.unregister(self )
+		member_died.emit(self )
 		if self == Player:
-			visible = false  # autoload — can't be freed, just hide
+			visible = false # autoload — can't be freed, just hide
 		else:
 			queue_free()
 	else:
@@ -222,6 +224,11 @@ func shoot_at_mouse(mouse_pos: Vector2) -> void:
 	var dot: int = forward.x * to_enemy.x + forward.y * to_enemy.y
 	if dot <= 0:
 		return
+	# Melee if adjacent, shoot otherwise
+	var dist: int = abs(to_enemy.x) + abs(to_enemy.y)
+	if dist == 1:
+		_do_melee(hit_node as Node3D)
+		return
 	if not _has_clear_line(grid_pos, enemy_cell):
 		return
 	# Capture target position BEFORE take_damage (enemy may queue_free on death)
@@ -238,6 +245,30 @@ func shoot_at_mouse(mouse_pos: Vector2) -> void:
 		else:
 			muzzle = shot_cam.global_position + shot_cam.global_transform.basis.z * -0.5
 		await _fire_projectile(muzzle, target_pos)
+	TurnManager.end_player_turn()
+
+func _do_melee(enemy: Node3D) -> void:
+	# Weapon lunge forward then back
+	var weapon := get_node_or_null("Camera3D/Weapon") as Node3D
+	if weapon:
+		var orig := weapon.position
+		var lunge := orig + Vector3(0.0, 0.0, -0.45)
+		var tw := create_tween()
+		tw.tween_property(weapon, "position", lunge, 0.07)
+		tw.tween_property(weapon, "position", orig, 0.12)
+
+	# Flash the enemy white
+	var mesh := enemy.get_node_or_null("MeshInstance3D") as MeshInstance3D
+	if mesh:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(1, 1, 1)
+		mat.emission_enabled = true
+		mat.emission = Color(1, 1, 1, 1)
+		mat.emission_energy_multiplier = 4.0
+		mesh.material_overlay = mat
+		get_tree().create_timer(0.12).timeout.connect(func():
+			if is_instance_valid(mesh): mesh.material_overlay = null)
+	enemy.take_damage(melee_damage)
 	TurnManager.end_player_turn()
 
 func _fire_projectile(from: Vector3, to: Vector3) -> void:

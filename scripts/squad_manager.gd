@@ -4,6 +4,10 @@ extends Node
 var members: Array = []
 var active_index: int = 0
 
+# All members ever registered this level — never removed, used for stable panel slots
+var all_members: Array = []
+var _squad_counter: int = 0
+
 var active_member: Node3D:
 	get:
 		if members.is_empty():
@@ -15,24 +19,29 @@ signal all_dead
 
 func reset() -> void:
 	members.clear()
+	all_members.clear()
 	active_index = 0
+	_squad_counter = 0
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("select_marine_1"):
-		switch_to(0)
+		switch_to_number(1)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("select_marine_2"):
-		switch_to(1)
+		switch_to_number(2)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("select_marine_3"):
-		switch_to(2)
+		switch_to_number(3)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("select_marine_4"):
-		switch_to(3)
+		switch_to_number(4)
 		get_viewport().set_input_as_handled()
 
 func register(member: Node3D) -> void:
+	_squad_counter += 1
+	member.squad_number = _squad_counter
 	members.append(member)
+	all_members.append(member)
 
 func unregister(member: Node3D) -> void:
 	var idx := members.find(member)
@@ -51,6 +60,14 @@ func unregister(member: Node3D) -> void:
 	if was_active:
 		active_index = active_index % members.size()
 	active_changed.emit(active_member)
+
+# Select by permanent squad_number — ignores dead marines
+func switch_to_number(num: int) -> void:
+	for i in members.size():
+		if members[i].squad_number == num:
+			active_index = i
+			active_changed.emit(active_member)
+			return
 
 func switch_to(index: int) -> void:
 	if index < 0 or index >= members.size():

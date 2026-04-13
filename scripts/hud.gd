@@ -1,17 +1,16 @@
 extends CanvasLayer
 
-# Panel size as fraction of screen width (each panel = 1/6 of screen width)
-const PANEL_WIDTH_FRAC := 0.16
+# Panel size as fraction of screen width
+const PANEL_WIDTH_FRAC := 0.17
 const PANEL_ASPECT := 16.0 / 9.0
-const PANEL_MARGIN := 8
-const HP_BAR_HEIGHT := 14
+const _REF_HEIGHT := 1080.0  # design resolution — all px values are tuned for this
 
-# Each entry: {slot, panel, viewport, camera, name_label, hp_bar, member}
+# Each entry: {slot, panel, viewport, camera, name_label, hp_bar, dead_overlay, member, squad_number}
 var _panels: Array = []
+var _style_normal: StyleBoxFlat
+var _style_active: StyleBoxFlat
 
 # Active marine display
-var _active_name_label: Label
-var _active_hp_bar: ProgressBar
 var _active_member: Node = null
 
 # Map overlay
@@ -29,37 +28,49 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var screen := get_viewport().get_visible_rect().size
+	var ui_scale := screen.y / _REF_HEIGHT
 	var panel_w := int(screen.x * PANEL_WIDTH_FRAC)
 	var panel_h := int(panel_w / PANEL_ASPECT)
+	var margin := int(8 * ui_scale)
+	var hp_bar_h := int(14 * ui_scale)
+	var font_sz_label := int(13 * ui_scale)
+	var font_sz_overlay := int(11 * ui_scale)
 
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
-	# --- Inactive marine panels (top-center) ---
-	var total_width := 3 * (panel_w + PANEL_MARGIN) - PANEL_MARGIN
-	var slot_height := panel_h + 4 + HP_BAR_HEIGHT
+	# --- Marine panels (fixed per squad member, panel i = squad_number i+1) ---
+	var total_width := 4 * (panel_w + margin) - margin
+	var slot_height := panel_h + 4 + hp_bar_h
 
 	var hbox := HBoxContainer.new()
 	hbox.anchor_left = 1.0
 	hbox.anchor_top = 0.0
 	hbox.anchor_right = 1.0
 	hbox.anchor_bottom = 0.0
-	hbox.offset_left = - (total_width + PANEL_MARGIN)
-	hbox.offset_top = PANEL_MARGIN
-	hbox.offset_bottom = PANEL_MARGIN + slot_height
-	hbox.offset_right = - PANEL_MARGIN
-	hbox.add_theme_constant_override("separation", PANEL_MARGIN)
+	hbox.offset_left = - (total_width + margin)
+	hbox.offset_top = margin
+	hbox.offset_bottom = margin + slot_height
+	hbox.offset_right = - margin
+	hbox.add_theme_constant_override("separation", margin)
 	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hbox)
 
-	for i in 3:
+	_style_normal = StyleBoxFlat.new()
+	_style_normal.bg_color = Color(0.06, 0.09, 0.14)
+	_style_active = StyleBoxFlat.new()
+	_style_active.bg_color = Color(0.06, 0.09, 0.14)
+	_style_active.border_color = Color(0.4, 0.85, 1.0)
+	_style_active.set_border_width_all(2)
+
+	for i in 4:
 		var slot := VBoxContainer.new()
 		slot.custom_minimum_size = Vector2(panel_w, slot_height)
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.visible = false
-		slot.add_theme_constant_override("separation", 4)
+		slot.add_theme_constant_override("separation", int(4 * ui_scale))
 
 		var panel := PanelContainer.new()
 		panel.custom_minimum_size = Vector2(panel_w, panel_h)
@@ -81,16 +92,48 @@ func _build_ui() -> void:
 		viewport.add_child(cam)
 		container.add_child(viewport)
 		panel.add_child(container)
+
+		# K.I.A. overlay — hidden until marine dies; ready for static effect later
+		var dead_overlay := ColorRect.new()
+		dead_overlay.color = Color(0.04, 0.06, 0.10, 1.0)
+		dead_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		dead_overlay.visible = false
+		var dead_lbl := Label.new()
+		dead_lbl.text = "K.I.A."
+		dead_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		dead_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		dead_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		dead_lbl.add_theme_color_override("font_color", Color(0.9, 0.15, 0.1))
+		dead_lbl.add_theme_font_size_override("font_size", font_sz_overlay)
+		dead_overlay.add_child(dead_lbl)
+		panel.add_child(dead_overlay)
+
+		# Active overlay — covers viewport when this marine is the current active one
+		var active_overlay := ColorRect.new()
+		active_overlay.color = Color(0.04, 0.06, 0.10, 1.0)
+		active_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		active_overlay.visible = false
+		var active_lbl := Label.new()
+		active_lbl.text = "ACTIVE"
+		active_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		active_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		active_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		active_lbl.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0, 0.5))
+		active_lbl.add_theme_font_size_override("font_size", font_sz_overlay)
+		active_overlay.add_child(active_lbl)
+		panel.add_child(active_overlay)
+
 		slot.add_child(panel)
 
 		var name_label := Label.new()
 		name_label.text = "MARINE"
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_label.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
+		name_label.add_theme_font_size_override("font_size", font_sz_label)
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(name_label)
 
-		var hp_bar := _make_hp_bar(panel_w)
+		var hp_bar := _make_hp_bar(panel_w, hp_bar_h)
 		slot.add_child(hp_bar)
 		hbox.add_child(slot)
 
@@ -101,38 +144,16 @@ func _build_ui() -> void:
 			"camera": cam,
 			"name_label": name_label,
 			"hp_bar": hp_bar,
-			"member": null
+			"dead_overlay": dead_overlay,
+			"active_overlay": active_overlay,
+			"member": null,
+			"squad_number": 0
 		})
-
-	# --- Active marine HP display (bottom-left) ---
-	var active_bar_w := int(screen.x * 0.15)
-	var active_box := VBoxContainer.new()
-	active_box.anchor_left = 0.0
-	active_box.anchor_top = 1.0
-	active_box.anchor_right = 0.0
-	active_box.anchor_bottom = 1.0
-	active_box.offset_left = PANEL_MARGIN
-	active_box.offset_top = - (PANEL_MARGIN + 14 + 4 + HP_BAR_HEIGHT)
-	active_box.offset_bottom = - PANEL_MARGIN
-	active_box.offset_right = PANEL_MARGIN + active_bar_w
-	active_box.add_theme_constant_override("separation", 4)
-	active_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(active_box)
-
-	_active_name_label = Label.new()
-	_active_name_label.text = "MARINE 1"
-	_active_name_label.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
-	_active_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	active_box.add_child(_active_name_label)
-
-	_active_hp_bar = _make_hp_bar(active_bar_w)
-	active_box.add_child(_active_hp_bar)
 
 	_build_map_overlay(root)
 
 func _build_map_overlay(root: Control) -> void:
 	var screen := get_viewport().get_visible_rect().size
-	var map_size := int(screen.y * 0.70)
 	_map_overlay = Control.new()
 	_map_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_map_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -147,14 +168,7 @@ func _build_map_overlay(root: Control) -> void:
 	var minimap_script := load("res://scripts/minimap.gd")
 	_map_canvas = Control.new()
 	_map_canvas.set_script(minimap_script)
-	_map_canvas.anchor_left = 0.5
-	_map_canvas.anchor_top = 0.5
-	_map_canvas.anchor_right = 0.5
-	_map_canvas.anchor_bottom = 0.5
-	_map_canvas.offset_left = -map_size / 2.0
-	_map_canvas.offset_top = -map_size / 2.0
-	_map_canvas.offset_right = map_size / 2.0
-	_map_canvas.offset_bottom = map_size / 2.0
+	_map_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_map_overlay.add_child(_map_canvas)
 
 	var hint := Label.new()
@@ -164,17 +178,17 @@ func _build_map_overlay(root: Control) -> void:
 	hint.anchor_top = 1.0
 	hint.anchor_right = 1.0
 	hint.anchor_bottom = 1.0
-	hint.offset_top = -(PANEL_MARGIN + 20)
-	hint.offset_bottom = -PANEL_MARGIN
+	hint.offset_top = -28
+	hint.offset_bottom = -8
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0, 0.7))
 	_map_overlay.add_child(hint)
 
 	root.add_child(_map_overlay)
 
-func _make_hp_bar(width: int) -> ProgressBar:
+func _make_hp_bar(width: int, height: int) -> ProgressBar:
 	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(width, HP_BAR_HEIGHT)
+	bar.custom_minimum_size = Vector2(width, height)
 	bar.min_value = 0
 	bar.max_value = 10
 	bar.value = 10
@@ -200,44 +214,43 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if _map_overlay != null and _map_overlay.visible and _map_canvas != null:
 		_map_canvas.queue_redraw()
-	# Sync inactive marine camera transforms and HP bars
+	# Sync marine panel cameras and HP bars (skip active — same as main view)
 	for entry in _panels:
 		if entry.member == null or not is_instance_valid(entry.member):
 			continue
-		var marine_cam := entry.member.get_node_or_null("Camera3D") as Camera3D
-		if marine_cam:
-			entry.camera.global_transform = marine_cam.global_transform
-			entry.camera.fov = marine_cam.fov
+		if entry.member != _active_member:
+			var marine_cam := entry.member.get_node_or_null("Camera3D") as Camera3D
+			if marine_cam:
+				entry.camera.global_transform = marine_cam.global_transform
+				entry.camera.fov = marine_cam.fov
 		entry.hp_bar.max_value = entry.member.max_hp
 		entry.hp_bar.value = entry.member.hp
 
-	# Sync active marine HP bar
-	if _active_member != null and is_instance_valid(_active_member):
-		_active_hp_bar.max_value = _active_member.max_hp
-		_active_hp_bar.value = _active_member.hp
+	# Active member sync handled via panels
 
 func _on_active_changed(_active: Node) -> void:
 	_active_member = SquadManager.active_member
-	if _active_member != null and is_instance_valid(_active_member):
-		var idx: int = SquadManager.members.find(_active_member)
-		_active_name_label.text = "MARINE %d" % (idx + 1)
-		_active_hp_bar.max_value = _active_member.max_hp
-		_active_hp_bar.value = _active_member.hp
 
-	var inactive: Array = []
-	for m in SquadManager.members:
-		if is_instance_valid(m) and m != SquadManager.active_member:
-			inactive.append(m)
-
+	# Fixed panel assignment: panel i always shows all_members[i]
 	for i in _panels.size():
 		var entry = _panels[i]
-		if i < inactive.size():
-			var m: Node = inactive[i]
-			entry.member = m
-			var idx: int = SquadManager.members.find(m)
-			entry.name_label.text = "MARINE %d" % (idx + 1)
-			entry.hp_bar.max_value = m.max_hp
-			entry.hp_bar.value = m.hp
+		if i < SquadManager.all_members.size():
+			var m = SquadManager.all_members[i]
+			var is_active: bool = is_instance_valid(m) and m == SquadManager.active_member
+			var alive: bool = is_instance_valid(m) and m.hp > 0
+			if is_instance_valid(m):
+				entry["squad_number"] = m.squad_number
+			var snum: int = entry["squad_number"]
+			entry.name_label.text = "MARINE %d" % snum
+			entry.member = m if is_instance_valid(m) else null
+			if alive:
+				entry.hp_bar.max_value = m.max_hp
+				entry.hp_bar.value = m.hp
+			else:
+				entry.hp_bar.value = 0
+			entry.dead_overlay.visible = not alive
+			entry.active_overlay.visible = is_active
+			entry.panel.add_theme_stylebox_override("panel", _style_active if is_active else _style_normal)
 			entry.slot.visible = true
 		else:
 			entry.member = null
@@ -271,6 +284,8 @@ func _show_end_screen(title: String, title_color: Color, is_win: bool) -> void:
 	vbox.offset_right = 300
 	vbox.offset_top = -120
 	vbox.offset_bottom = 120
+	vbox.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	vbox.grow_vertical = Control.GROW_DIRECTION_BOTH
 	vbox.add_theme_constant_override("separation", 20)
 	root.add_child(vbox)
 

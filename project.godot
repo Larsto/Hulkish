@@ -26,8 +26,8 @@ Objective="*res://scenes/objective.tscn"
 
 [display]
 
-window/size/viewport_width=2400
-window/size/viewport_height=1200
+window/size/viewport_width=3400
+window/size/viewport_height=2400
 
 [input]
 
