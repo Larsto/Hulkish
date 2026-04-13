@@ -17,6 +17,18 @@ signal member_died(member: Node3D)
 func _ready() -> void:
 	hp = max_hp
 	position = Grid.grid_to_world(grid_pos)
+	# Third-person gun visible when this marine is inactive
+	_tp_weapon = MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.08, 0.08, 0.55)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.2, 0.2, 0.2)
+	_tp_weapon.mesh = box
+	_tp_weapon.material_override = mat
+	_tp_weapon.position = Vector3(0.28, 1.25, -0.25)
+	_tp_weapon.rotation_degrees = Vector3(0, 0, 0)
+	_tp_weapon.visible = false
+	add_child(_tp_weapon)
 	SquadManager.register(self )
 	SquadManager.active_changed.connect(_on_active_changed)
 	# Only the first registered member starts as active camera
@@ -24,15 +36,20 @@ func _ready() -> void:
 
 var _highlighted_enemy: Node = null
 var _viewport_size: Vector2 = Vector2(1152, 648) # updated each frame
+var _tp_weapon: MeshInstance3D
 
 func _update_camera() -> void:
+	var is_active := SquadManager.active_member == self
 	var cam := get_node_or_null("Camera3D")
 	if cam:
-		cam.current = (SquadManager.active_member == self )
-	# Hide weapon when not active
+		cam.current = is_active
+	# FPS weapon visible only when active
 	var weapon := get_node_or_null("Camera3D/Weapon")
 	if weapon:
-		weapon.visible = (SquadManager.active_member == self )
+		weapon.visible = is_active
+	# Third-person weapon visible only when inactive
+	if is_instance_valid(_tp_weapon):
+		_tp_weapon.visible = not is_active
 
 func _on_active_changed(_new_member: Node3D) -> void:
 	_update_camera()
@@ -77,7 +94,7 @@ func _update_aim(mouse_pos: Vector2) -> void:
 	if weapon and cam:
 		_viewport_size = get_viewport().get_visible_rect().size
 		var offset_x := (mouse_pos.x / _viewport_size.x - 0.5) * 2.0 # -1 to 1
-		var target_rot_y := -offset_x * deg_to_rad(45.0)
+		var target_rot_y := -offset_x * deg_to_rad(60.0)
 		var offset_y := (mouse_pos.y / _viewport_size.y - 0.5) * 2.0
 		var target_rot_x := -offset_y * deg_to_rad(20.0)
 		weapon.rotation.y = lerp(weapon.rotation.y, target_rot_y, 0.2)
@@ -163,8 +180,44 @@ func shoot_at_mouse(mouse_pos: Vector2) -> void:
 		return
 	if not _has_clear_line(grid_pos, enemy_cell):
 		return
+	# Capture target position BEFORE take_damage (enemy may queue_free on death)
+	var target_pos: Vector3 = (hit_node as Node3D).global_position + Vector3(0, 1.5, 0)
 	hit_node.take_damage(shoot_damage)
+	var shot_cam := get_node_or_null("Camera3D") as Camera3D
+	if shot_cam:
+		# Get muzzle tip from the Weapon node's world position + forward
+		var weapon := get_node_or_null("Camera3D/Weapon") as Node3D
+		var muzzle: Vector3
+		if weapon:
+			# Weapon mesh tip is ~0.6 units forward along -Z from the weapon node
+			muzzle = weapon.global_position + weapon.global_transform.basis.z * -0.6
+		else:
+			muzzle = shot_cam.global_position + shot_cam.global_transform.basis.z * -0.5
+		await _fire_projectile(muzzle, target_pos)
 	TurnManager.end_player_turn()
+
+func _fire_projectile(from: Vector3, to: Vector3) -> void:
+	var bullet := Node3D.new()
+	bullet.top_level = true
+	var mesh := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.1
+	sphere.height = 0.2
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.85, 0.2)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.5, 0.0)
+	mat.emission_energy_multiplier = 6.0
+	mesh.mesh = sphere
+	mesh.material_override = mat
+	bullet.add_child(mesh)
+	get_tree().current_scene.add_child(bullet)
+	bullet.global_position = from
+	var tween := get_tree().create_tween()
+	tween.tween_property(bullet, "global_position", to, 0.2)
+	await tween.finished
+	bullet.queue_free()
 
 func _has_clear_line(from: Vector2i, to: Vector2i) -> bool:
 	var dir := (to - from)
@@ -201,9 +254,10 @@ func do_overwatch() -> void:
 		var dist: int = abs(to_enemy.x) + abs(to_enemy.y)
 		if dist > shoot_range:
 			continue
-		# Must be in front 180° arc
+		# Must be in front 90° arc (dot > |perpendicular component|)
 		var dot: int = forward.x * to_enemy.x + forward.y * to_enemy.y
-		if dot <= 0:
+		var perp: int = abs(forward.y * to_enemy.x - forward.x * to_enemy.y)
+		if dot <= perp:
 			continue
 		# Must have clear line of sight
 		if not _has_clear_line(grid_pos, enemy.grid_pos):
@@ -211,8 +265,17 @@ func do_overwatch() -> void:
 		if dist < best_dist:
 			best_dist = dist
 			best_enemy = enemy
-	if best_enemy != null:
-		best_enemy.take_damage(shoot_damage)
+	if best_enemy == null:
+		return
+	var target_pos: Vector3 = (best_enemy as Node3D).global_position + Vector3(0, 1.5, 0)
+	best_enemy.take_damage(shoot_damage)
+	var weapon := get_node_or_null("Camera3D/Weapon") as Node3D
+	var muzzle: Vector3
+	if weapon:
+		muzzle = weapon.global_position + weapon.global_transform.basis.z * -0.6
+	else:
+		muzzle = global_position + Vector3(0, 1.5, 0)
+	_fire_projectile(muzzle, target_pos)
 
 func _enemy_at(cell: Vector2i) -> Node:
 	for enemy in get_tree().get_nodes_in_group("enemies"):

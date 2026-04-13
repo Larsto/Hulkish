@@ -1,7 +1,8 @@
 extends CanvasLayer
 
-const PANEL_WIDTH := 256
-const PANEL_HEIGHT := 144
+# Panel size as fraction of screen width (each panel = 1/6 of screen width)
+const PANEL_WIDTH_FRAC := 0.16
+const PANEL_ASPECT := 16.0 / 9.0
 const PANEL_MARGIN := 8
 const HP_BAR_HEIGHT := 14
 
@@ -14,52 +15,57 @@ var _active_hp_bar: ProgressBar
 var _active_member: Node = null
 
 func _ready() -> void:
+	await get_tree().process_frame  # wait so viewport size is known
 	_build_ui()
 	SquadManager.active_changed.connect(_on_active_changed)
 	await get_tree().process_frame
 	_on_active_changed(SquadManager.active_member)
 
 func _build_ui() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	var panel_w := int(screen.x * PANEL_WIDTH_FRAC)
+	var panel_h := int(panel_w / PANEL_ASPECT)
+
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
 	# --- Inactive marine panels (top-center) ---
-	var total_width := 3 * (PANEL_WIDTH + PANEL_MARGIN) - PANEL_MARGIN
-	var slot_height := PANEL_HEIGHT + 4 + HP_BAR_HEIGHT
+	var total_width := 3 * (panel_w + PANEL_MARGIN) - PANEL_MARGIN
+	var slot_height := panel_h + 4 + HP_BAR_HEIGHT
 
 	var hbox := HBoxContainer.new()
-	hbox.anchor_left = 0.5
+	hbox.anchor_left = 1.0
 	hbox.anchor_top = 0.0
-	hbox.anchor_right = 0.5
+	hbox.anchor_right = 1.0
 	hbox.anchor_bottom = 0.0
-	hbox.offset_left = -total_width / 2
+	hbox.offset_left = -(total_width + PANEL_MARGIN)
 	hbox.offset_top = PANEL_MARGIN
 	hbox.offset_bottom = PANEL_MARGIN + slot_height
-	hbox.offset_right = total_width / 2
+	hbox.offset_right = -PANEL_MARGIN
 	hbox.add_theme_constant_override("separation", PANEL_MARGIN)
 	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hbox)
 
 	for i in 3:
 		var slot := VBoxContainer.new()
-		slot.custom_minimum_size = Vector2(PANEL_WIDTH, slot_height)
+		slot.custom_minimum_size = Vector2(panel_w, slot_height)
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.visible = false
 		slot.add_theme_constant_override("separation", 4)
 
 		var panel := PanelContainer.new()
-		panel.custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
+		panel.custom_minimum_size = Vector2(panel_w, panel_h)
 		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 		var container := SubViewportContainer.new()
 		container.stretch = true
-		container.custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
+		container.custom_minimum_size = Vector2(panel_w, panel_h)
 		container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 		var viewport := SubViewport.new()
-		viewport.size = Vector2i(PANEL_WIDTH, PANEL_HEIGHT)
+		viewport.size = Vector2i(panel_w, panel_h)
 		viewport.own_world_3d = false
 		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		viewport.transparent_bg = false
@@ -78,7 +84,7 @@ func _build_ui() -> void:
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(name_label)
 
-		var hp_bar := _make_hp_bar(PANEL_WIDTH)
+		var hp_bar := _make_hp_bar(panel_w)
 		slot.add_child(hp_bar)
 		hbox.add_child(slot)
 
@@ -93,6 +99,7 @@ func _build_ui() -> void:
 		})
 
 	# --- Active marine HP display (bottom-left) ---
+	var active_bar_w := int(screen.x * 0.15)
 	var active_box := VBoxContainer.new()
 	active_box.anchor_left = 0.0
 	active_box.anchor_top = 1.0
@@ -101,7 +108,7 @@ func _build_ui() -> void:
 	active_box.offset_left = PANEL_MARGIN
 	active_box.offset_top = -(PANEL_MARGIN + 14 + 4 + HP_BAR_HEIGHT)
 	active_box.offset_bottom = -PANEL_MARGIN
-	active_box.offset_right = PANEL_MARGIN + 200
+	active_box.offset_right = PANEL_MARGIN + active_bar_w
 	active_box.add_theme_constant_override("separation", 4)
 	active_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(active_box)
@@ -112,7 +119,7 @@ func _build_ui() -> void:
 	_active_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	active_box.add_child(_active_name_label)
 
-	_active_hp_bar = _make_hp_bar(200)
+	_active_hp_bar = _make_hp_bar(active_bar_w)
 	active_box.add_child(_active_hp_bar)
 
 func _make_hp_bar(width: int) -> ProgressBar:
