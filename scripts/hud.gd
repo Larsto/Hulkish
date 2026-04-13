@@ -14,6 +14,10 @@ var _active_name_label: Label
 var _active_hp_bar: ProgressBar
 var _active_member: Node = null
 
+# Map overlay
+var _map_overlay: Control = null
+var _map_canvas: Control = null
+
 func _ready() -> void:
 	add_to_group("hud")
 	await get_tree().process_frame # wait so viewport size is known
@@ -123,6 +127,49 @@ func _build_ui() -> void:
 	_active_hp_bar = _make_hp_bar(active_bar_w)
 	active_box.add_child(_active_hp_bar)
 
+	_build_map_overlay(root)
+
+func _build_map_overlay(root: Control) -> void:
+	const MAP_SIZE := 500
+	_map_overlay = Control.new()
+	_map_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_map_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_map_overlay.visible = false
+
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.6)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_overlay.add_child(bg)
+
+	var minimap_script := load("res://scripts/minimap.gd")
+	_map_canvas = Control.new()
+	_map_canvas.set_script(minimap_script)
+	_map_canvas.anchor_left = 0.5
+	_map_canvas.anchor_top = 0.5
+	_map_canvas.anchor_right = 0.5
+	_map_canvas.anchor_bottom = 0.5
+	_map_canvas.offset_left = -MAP_SIZE / 2.0
+	_map_canvas.offset_top = -MAP_SIZE / 2.0
+	_map_canvas.offset_right = MAP_SIZE / 2.0
+	_map_canvas.offset_bottom = MAP_SIZE / 2.0
+	_map_overlay.add_child(_map_canvas)
+
+	var hint := Label.new()
+	hint.text = "[ M ] CLOSE MAP"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.anchor_left = 0.0
+	hint.anchor_top = 1.0
+	hint.anchor_right = 1.0
+	hint.anchor_bottom = 1.0
+	hint.offset_top = -(PANEL_MARGIN + 20)
+	hint.offset_bottom = -PANEL_MARGIN
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0, 0.7))
+	_map_overlay.add_child(hint)
+
+	root.add_child(_map_overlay)
+
 func _make_hp_bar(width: int) -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.custom_minimum_size = Vector2(width, HP_BAR_HEIGHT)
@@ -140,7 +187,17 @@ func _make_hp_bar(width: int) -> ProgressBar:
 	bar.add_theme_stylebox_override("background", bg)
 	return bar
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("map_toggle"):
+		if _map_overlay != null:
+			_map_overlay.visible = not _map_overlay.visible
+			if _map_overlay.visible and _map_canvas != null:
+				_map_canvas.queue_redraw()
+			get_viewport().set_input_as_handled()
+
 func _process(_delta: float) -> void:
+	if _map_overlay != null and _map_overlay.visible and _map_canvas != null:
+		_map_canvas.queue_redraw()
 	# Sync inactive marine camera transforms and HP bars
 	for entry in _panels:
 		if entry.member == null or not is_instance_valid(entry.member):
