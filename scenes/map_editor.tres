@@ -1,6 +1,10 @@
 [gd_resource type="MeshLibrary" format=3 uid="uid://cmjp5dhjvi6yx"]
 
-[sub_resource type="BoxMesh" id="BoxMesh_r3hl3"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8cxbt"]
+albedo_color = Color(0.23626831, 0.21871483, 0.19531491, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_fxr3x"]
+material = SubResource("StandardMaterial3D_8cxbt")
 size = Vector3(3, 3, 3)
 
 [sub_resource type="BoxMesh" id="BoxMesh_spawn"]
@@ -18,9 +22,28 @@ size = Vector3(1.5, 0.5, 1.5)
 [sub_resource type="BoxMesh" id="BoxMesh_ps4"]
 size = Vector3(1.5, 0.5, 1.5)
 
+[sub_resource type="StandardMaterial3D" id="StdMat_doormarker"]
+albedo_color = Color(0.25, 0.3, 0.38, 1)
+metallic = 0.8
+roughness = 0.3
+
+[sub_resource type="BoxMesh" id="BoxMesh_p1fat"]
+material = SubResource("StdMat_doormarker")
+size = Vector3(3, 3, 3)
+
+[sub_resource type="StandardMaterial3D" id="StdMat_objmarker"]
+albedo_color = Color(0.9, 0.5, 0, 1)
+emission_enabled = true
+emission = Color(1, 0.4, 0, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_objmarker"]
+material = SubResource("StdMat_objmarker")
+size = Vector3(1.5, 1.5, 1.5)
+
 [resource]
 item/0/name = "Wall"
-item/0/mesh = SubResource("BoxMesh_r3hl3")
+item/0/mesh = SubResource("BoxMesh_fxr3x")
 item/0/mesh_transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 item/0/mesh_cast_shadow = 1
 item/0/shapes = []
@@ -61,3 +84,17 @@ item/5/mesh_cast_shadow = 1
 item/5/shapes = []
 item/5/navigation_mesh_transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 item/5/navigation_layers = 1
+item/6/name = "Door"
+item/6/mesh = SubResource("BoxMesh_p1fat")
+item/6/mesh_transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+item/6/mesh_cast_shadow = 1
+item/6/shapes = []
+item/6/navigation_mesh_transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+item/6/navigation_layers = 1
+item/7/name = "Objective"
+item/7/mesh = SubResource("BoxMesh_objmarker")
+item/7/mesh_transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+item/7/mesh_cast_shadow = 1
+item/7/shapes = []
+item/7/navigation_mesh_transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+item/7/navigation_layers = 1

@@ -1,6 +1,7 @@
 extends Node
 
 var _walls: Dictionary = {} # Vector2i -> true
+var _door_cells: Dictionary = {} # Vector2i -> Door node (closed doors)
 var _astar: AStarGrid2D
 
 func setup(grid_map: GridMap) -> void:
@@ -53,9 +54,30 @@ func _has_marine_at(cell: Vector2i) -> bool:
 
 func add_wall(cell: Vector2i) -> void:
 	_walls[cell] = true
+	if _astar != null and _astar.region.has_point(cell):
+		_astar.set_point_solid(cell, true)
 
 func remove_wall(cell: Vector2i) -> void:
 	_walls.erase(cell)
+	if _astar != null and _astar.region.has_point(cell):
+		_astar.set_point_solid(cell, false)
+
+# Register a door: blocks movement (adds to _walls) but A* stays passable so
+# enemies can plan routes through closed doors.
+func register_door(cell: Vector2i, door_node) -> void:
+	_door_cells[cell] = door_node
+	_walls[cell] = true
+	# Deliberately NOT marking A* solid — enemies pathfind through doors.
+
+func unregister_door(cell: Vector2i) -> void:
+	_door_cells.erase(cell)
+	_walls.erase(cell)
+
+func has_door_at(cell: Vector2i) -> bool:
+	return _door_cells.has(cell)
+
+func get_door_at(cell: Vector2i) -> Node:
+	return _door_cells.get(cell, null)
 
 func _has_enemy_at(cell: Vector2i) -> bool:
 	for enemy in get_tree().get_nodes_in_group("enemies"):

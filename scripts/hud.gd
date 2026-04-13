@@ -15,7 +15,8 @@ var _active_hp_bar: ProgressBar
 var _active_member: Node = null
 
 func _ready() -> void:
-	await get_tree().process_frame  # wait so viewport size is known
+	add_to_group("hud")
+	await get_tree().process_frame # wait so viewport size is known
 	_build_ui()
 	SquadManager.active_changed.connect(_on_active_changed)
 	await get_tree().process_frame
@@ -40,10 +41,10 @@ func _build_ui() -> void:
 	hbox.anchor_top = 0.0
 	hbox.anchor_right = 1.0
 	hbox.anchor_bottom = 0.0
-	hbox.offset_left = -(total_width + PANEL_MARGIN)
+	hbox.offset_left = - (total_width + PANEL_MARGIN)
 	hbox.offset_top = PANEL_MARGIN
 	hbox.offset_bottom = PANEL_MARGIN + slot_height
-	hbox.offset_right = -PANEL_MARGIN
+	hbox.offset_right = - PANEL_MARGIN
 	hbox.add_theme_constant_override("separation", PANEL_MARGIN)
 	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hbox)
@@ -80,7 +81,7 @@ func _build_ui() -> void:
 		var name_label := Label.new()
 		name_label.text = "MARINE"
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
+		name_label.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(name_label)
 
@@ -106,8 +107,8 @@ func _build_ui() -> void:
 	active_box.anchor_right = 0.0
 	active_box.anchor_bottom = 1.0
 	active_box.offset_left = PANEL_MARGIN
-	active_box.offset_top = -(PANEL_MARGIN + 14 + 4 + HP_BAR_HEIGHT)
-	active_box.offset_bottom = -PANEL_MARGIN
+	active_box.offset_top = - (PANEL_MARGIN + 14 + 4 + HP_BAR_HEIGHT)
+	active_box.offset_bottom = - PANEL_MARGIN
 	active_box.offset_right = PANEL_MARGIN + active_bar_w
 	active_box.add_theme_constant_override("separation", 4)
 	active_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -115,7 +116,7 @@ func _build_ui() -> void:
 
 	_active_name_label = Label.new()
 	_active_name_label.text = "MARINE 1"
-	_active_name_label.add_theme_color_override("font_color", Color(1.0, 1.0, 0.5))
+	_active_name_label.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
 	_active_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	active_box.add_child(_active_name_label)
 
@@ -130,12 +131,12 @@ func _make_hp_bar(width: int) -> ProgressBar:
 	bar.value = 10
 	bar.show_percentage = false
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Green fill style
+	# Cyan fill style
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.1, 0.8, 0.1)
+	fill.bg_color = Color(0.0, 0.75, 0.9)
 	bar.add_theme_stylebox_override("fill", fill)
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.15, 0.15, 0.15)
+	bg.bg_color = Color(0.05, 0.08, 0.12)
 	bar.add_theme_stylebox_override("background", bg)
 	return bar
 
@@ -182,3 +183,22 @@ func _on_active_changed(_active: Node) -> void:
 		else:
 			entry.member = null
 			entry.slot.visible = false
+
+func show_win() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	var overlay := ColorRect.new()
+	overlay.color = Color(0, 0, 0, 0.75)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	get_children()[0].add_child(overlay)
+	var lbl := Label.new()
+	lbl.text = "MISSION COMPLETE"
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lbl.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
+	lbl.add_theme_font_size_override("font_size", int(screen.y * 0.08))
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	get_children()[0].add_child(lbl)
+	# Pause the game after a short delay
+	get_tree().create_timer(2.0).timeout.connect(func(): get_tree().paused = true)

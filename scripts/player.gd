@@ -22,7 +22,7 @@ func _ready() -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3(0.08, 0.08, 0.55)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.2, 0.2, 0.2)
+	mat.albedo_color = Color(0.1, 0.1, 0.08)  # near-black gunmetal
 	_tp_weapon.mesh = box
 	_tp_weapon.material_override = mat
 	_tp_weapon.position = Vector3(0.28, 1.25, -0.25)
@@ -79,6 +79,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		turn(-1)
 	elif event.is_action_pressed("turn_right"):
 		turn(1)
+	elif event.is_action_pressed("interact"):
+		_try_interact_door()
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
@@ -140,10 +142,10 @@ func _set_enemy_highlight(enemy: Node, on: bool) -> void:
 		return
 	if on:
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(1.0, 0.2, 0.2)
+		mat.albedo_color = Color(0.1, 0.9, 0.3)
 		mat.emission_enabled = true
-		mat.emission = Color(1.0, 0.1, 0.1)
-		mat.emission_energy_multiplier = 0.6
+		mat.emission = Color(0.0, 0.8, 0.2)
+		mat.emission_energy_multiplier = 0.8
 		mesh.material_overlay = mat
 	else:
 		mesh.material_overlay = null
@@ -170,6 +172,21 @@ func shoot_at_mouse(mouse_pos: Vector2) -> void:
 	if result.is_empty():
 		return
 	var hit_node: Node = result["collider"].get_parent()
+	# Check objectives first — no arc restriction
+	if hit_node.is_in_group("objectives"):
+		var target_pos_obj: Vector3 = (hit_node as Node3D).global_position + Vector3(0, 0.75, 0)
+		hit_node.take_damage(shoot_damage)
+		var obj_cam := get_node_or_null("Camera3D") as Camera3D
+		if obj_cam:
+			var obj_weapon := get_node_or_null("Camera3D/Weapon") as Node3D
+			var obj_muzzle: Vector3
+			if obj_weapon:
+				obj_muzzle = obj_weapon.global_position + obj_weapon.global_transform.basis.z * -0.6
+			else:
+				obj_muzzle = obj_cam.global_position + obj_cam.global_transform.basis.z * -0.5
+			await _fire_projectile(obj_muzzle, target_pos_obj)
+		TurnManager.end_player_turn()
+		return
 	if not hit_node.is_in_group("enemies"):
 		return
 	var enemy_cell: Vector2i = hit_node.grid_pos
@@ -276,6 +293,13 @@ func do_overwatch() -> void:
 	else:
 		muzzle = global_position + Vector3(0, 1.5, 0)
 	_fire_projectile(muzzle, target_pos)
+
+func _try_interact_door() -> void:
+	var facing_cell: Vector2i = grid_pos + DIR_VECTORS[facing]
+	for door in get_tree().get_nodes_in_group("doors"):
+		if door.grid_pos == facing_cell:
+			door.toggle()
+			return
 
 func _enemy_at(cell: Vector2i) -> Node:
 	for enemy in get_tree().get_nodes_in_group("enemies"):

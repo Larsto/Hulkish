@@ -11,6 +11,11 @@ albedo_color = Color(0.3, 0.3, 0.3, 1)
 [sub_resource type="BoxMesh" id="BoxMesh_3vyb7"]
 size = Vector3(1, 2, 0.5)
 
+[sub_resource type="StandardMaterial3D" id="StdMat_marine"]
+albedo_color = Color(0.22, 0.25, 0.32, 1)
+metallic = 0.4
+roughness = 0.6
+
 [node name="Player" type="Node3D" unique_id=2144696699]
 script = ExtResource("1_3vyb7")
 
@@ -28,5 +33,6 @@ surface_material_override/0 = SubResource("StdMat_weapon")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=512431876]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 mesh = SubResource("BoxMesh_3vyb7")
+surface_material_override/0 = SubResource("StdMat_marine")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=881050620]

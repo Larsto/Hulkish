@@ -6,6 +6,11 @@
 radius = 0.4
 height = 3.0
 
+[sub_resource type="StandardMaterial3D" id="StdMat_enemy"]
+albedo_color = Color(0.22, 0.08, 0.35, 1)
+metallic = 0.1
+roughness = 0.6
+
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_enemy"]
 radius = 0.4
 height = 3.0
@@ -16,9 +21,10 @@ script = ExtResource("1_7p1mj")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=437846732]
 position = Vector3(0, 1.5, 0)
 mesh = SubResource("CapsuleMesh_7p1mj")
+surface_material_override/0 = SubResource("StdMat_enemy")
 
 [node name="OmniLight3D" type="OmniLight3D" parent="MeshInstance3D" unique_id=606726070]
-light_energy = 0.5
+light_energy = 0.8
 
 [node name="Area3D" type="Area3D" parent="." unique_id=500000001]
 position = Vector3(0, 1.5, 0)
