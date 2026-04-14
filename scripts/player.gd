@@ -12,6 +12,10 @@ var hp: int = 10
 var shoot_damage: int = 2
 var melee_damage: int = 4
 var shoot_range: int = 8
+var shoot_cooldown: float = 0.4 # seconds between shots
+var _shoot_timer: float = 0.0
+var move_cooldown: float = 0.25 # seconds between moves/turns
+var _move_timer: float = 0.0
 
 signal hp_changed(new_hp: int, max_hp: int)
 signal member_died(member: Node3D)
@@ -63,30 +67,83 @@ const DIR_VECTORS := {
 	Facing.WEST: Vector2i(-1, 0),
 }
 
+func _process(delta: float) -> void:
+	if _shoot_timer > 0.0:
+		_shoot_timer -= delta
+	if _move_timer > 0.0:
+		_move_timer -= delta
+	_update_sprite_direction()
+
+func _update_sprite_direction() -> void:
+	var spr := get_node_or_null("MeshInstance3D") as AnimatedSprite3D
+	if spr == null:
+		return
+	var active := SquadManager.active_member
+	if active == null or not is_instance_valid(active) or active == self:
+		return
+	var cam := active.get_node_or_null("Camera3D") as Camera3D
+	if cam == null:
+		return
+	# Flat vector from sprite to camera (ignore Y)
+	var to_cam := cam.global_position - global_position
+	to_cam.y = 0.0
+	to_cam = to_cam.normalized()
+	# This marine's forward and right vectors (flat)
+	var fwd := -global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var right := global_transform.basis.x
+	right.y = 0.0
+	right = right.normalized()
+	var dot_fwd := fwd.dot(to_cam)
+	var dot_right := right.dot(to_cam)
+	var anim: StringName
+	var flip := false
+	if abs(dot_fwd) >= abs(dot_right):
+		# Front or back
+		anim = &"walk" if dot_fwd >= 0.0 else &"walk_back"
+	else:
+		# Side — use flip_h to mirror for opposite side
+		anim = &"walk_side"
+		flip = dot_right > 0.0
+	if spr.animation != anim:
+		spr.play(anim)
+	spr.flip_h = flip
+
 func _unhandled_input(event: InputEvent) -> void:
 	# Only the active squad member accepts input
 	if SquadManager.active_member != self:
 		return
 	if is_moving:
 		return
+	if _move_timer > 0.0:
+		return
 	if event.is_action_pressed("move_forward"):
+		_move_timer = move_cooldown
 		try_move(DIR_VECTORS[facing])
 	elif event.is_action_pressed("move_back"):
+		_move_timer = move_cooldown
 		try_move(-DIR_VECTORS[facing])
 	elif event.is_action_pressed("strafe_left"):
+		_move_timer = move_cooldown
 		try_move(DIR_VECTORS[(facing + 3) % 4])
 	elif event.is_action_pressed("strafe_right"):
+		_move_timer = move_cooldown
 		try_move(DIR_VECTORS[(facing + 1) % 4])
 	elif event.is_action_pressed("turn_left"):
+		_move_timer = move_cooldown
 		turn(-1)
 	elif event.is_action_pressed("turn_right"):
+		_move_timer = move_cooldown
 		turn(1)
 	elif event.is_action_pressed("interact"):
 		_try_interact_door()
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			shoot_at_mouse(mb.position)
+			if _shoot_timer <= 0.0:
+				_shoot_timer = shoot_cooldown
+				shoot_at_mouse(mb.position)
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
 		_update_aim(mm.position)
@@ -139,18 +196,10 @@ func _get_hovered_enemy(mouse_pos: Vector2) -> Node:
 	return hit_node
 
 func _set_enemy_highlight(enemy: Node, on: bool) -> void:
-	var mesh := enemy.get_node_or_null("MeshInstance3D") as MeshInstance3D
-	if mesh == null:
+	var spr := enemy.get_node_or_null("MeshInstance3D") as Node3D
+	if spr == null:
 		return
-	if on:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.1, 0.9, 0.3)
-		mat.emission_enabled = true
-		mat.emission = Color(0.0, 0.8, 0.2)
-		mat.emission_energy_multiplier = 0.8
-		mesh.material_overlay = mat
-	else:
-		mesh.material_overlay = null
+	spr.modulate = Color(0.1, 0.9, 0.3) if on else Color(1, 1, 1)
 
 func take_damage(amount: int) -> void:
 	hp -= amount
@@ -197,7 +246,11 @@ func shoot_at_mouse(mouse_pos: Vector2) -> void:
 			miss_muzzle = cam.global_position + cam.global_transform.basis.z * -0.5
 		var ray_dir := cam.project_ray_normal(mouse_pos)
 		var miss_end := _trace_to_wall(miss_muzzle, ray_dir)
-		await _fire_projectile(miss_muzzle, miss_end)
+		for i in 3:
+			if i > 0:
+				await get_tree().create_timer(0.05).timeout
+			var spread := Vector3(randf_range(-0.08, 0.08), randf_range(-0.04, 0.04), 0.0)
+			_fire_projectile(miss_muzzle, miss_end + spread)
 		TurnManager.end_player_turn()
 		return
 	var hit_node: Node = result["collider"].get_parent()
@@ -236,15 +289,18 @@ func shoot_at_mouse(mouse_pos: Vector2) -> void:
 	hit_node.take_damage(shoot_damage)
 	var shot_cam := get_node_or_null("Camera3D") as Camera3D
 	if shot_cam:
-		# Get muzzle tip from the Weapon node's world position + forward
 		var weapon := get_node_or_null("Camera3D/Weapon") as Node3D
 		var muzzle: Vector3
 		if weapon:
-			# Weapon mesh tip is ~0.6 units forward along -Z from the weapon node
 			muzzle = weapon.global_position + weapon.global_transform.basis.z * -0.6
 		else:
 			muzzle = shot_cam.global_position + shot_cam.global_transform.basis.z * -0.5
-		await _fire_projectile(muzzle, target_pos)
+		# 3-round burst — each shot noticeable but rapid
+		for i in 3:
+			if i > 0:
+				await get_tree().create_timer(0.05).timeout
+			var spread := Vector3(randf_range(-0.08, 0.08), randf_range(-0.04, 0.04), 0.0)
+			_fire_projectile(muzzle, target_pos + spread)
 	TurnManager.end_player_turn()
 
 func _do_melee(enemy: Node3D) -> void:
@@ -258,16 +314,11 @@ func _do_melee(enemy: Node3D) -> void:
 		tw.tween_property(weapon, "position", orig, 0.12)
 
 	# Flash the enemy white
-	var mesh := enemy.get_node_or_null("MeshInstance3D") as MeshInstance3D
-	if mesh:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(1, 1, 1)
-		mat.emission_enabled = true
-		mat.emission = Color(1, 1, 1, 1)
-		mat.emission_energy_multiplier = 4.0
-		mesh.material_overlay = mat
+	var spr := enemy.get_node_or_null("MeshInstance3D") as Node3D
+	if spr:
+		spr.modulate = Color(2.5, 2.5, 2.5)
 		get_tree().create_timer(0.12).timeout.connect(func():
-			if is_instance_valid(mesh): mesh.material_overlay = null)
+			if is_instance_valid(spr): spr.modulate = Color(1, 1, 1))
 	enemy.take_damage(melee_damage)
 	TurnManager.end_player_turn()
 
@@ -297,8 +348,8 @@ func _fire_projectile(from: Vector3, to: Vector3) -> void:
 	bullet.top_level = true
 	var mesh := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
-	sphere.radius = 0.1
-	sphere.height = 0.2
+	sphere.radius = 0.05
+	sphere.height = 0.1
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(1.0, 0.85, 0.2)
@@ -389,7 +440,11 @@ func do_overwatch() -> void:
 		muzzle = weapon.global_position + weapon.global_transform.basis.z * -0.6
 	else:
 		muzzle = global_position + Vector3(0, 1.5, 0)
-	_fire_projectile(muzzle, target_pos)
+	for i in 3:
+		if i > 0:
+			await get_tree().create_timer(0.05).timeout
+		var spread := Vector3(randf_range(-0.08, 0.08), randf_range(-0.04, 0.04), 0.0)
+		_fire_projectile(muzzle, target_pos + spread)
 
 func _try_interact_door() -> void:
 	var facing_cell: Vector2i = grid_pos + DIR_VECTORS[facing]

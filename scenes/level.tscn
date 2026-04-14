@@ -33,5 +33,6 @@ script = ExtResource("4_spawner")
 enemy_scene = ExtResource("3_w8frs")
 grid_map = NodePath("../GridMap")
 max_enemies = 60
+spawn_every_turns = 3
 
 [node name="HUD" parent="." unique_id=986791373 instance=ExtResource("6_hud")]

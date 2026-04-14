@@ -1,20 +1,78 @@
 [gd_scene format=3 uid="uid://dhsp8ml3uvmvk"]
 
 [ext_resource type="Script" uid="uid://bi0xr1dx4jhk5" path="res://scripts/player.gd" id="1_3vyb7"]
+[ext_resource type="Texture2D" path="res://assets/sprites/marine/marinea1.png" id="mw1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/marine/marinea2.png" id="mw2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/marine/marinea3.png" id="mw3"]
+[ext_resource type="Texture2D" path="res://assets/sprites/marine/marinea4.png" id="mw4"]
+[ext_resource type="Texture2D" path="res://assets/sprites/marine/marineb1.png" id="mb1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/marine/marineb2.png" id="mb2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/marine/marineb3.png" id="mb3"]
+[ext_resource type="Texture2D" path="res://assets/sprites/marine/marineb4.png" id="mb4"]
+[ext_resource type="Texture2D" path="res://assets/sprites/marine/marinec1.png" id="mc1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/marine/marinec2.png" id="mc2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/marine/marinec3.png" id="mc3"]
+[ext_resource type="Texture2D" path="res://assets/sprites/marine/marinec4.png" id="mc4"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_marine"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("mw1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("mw2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("mw3")
+}, {
+"duration": 1.0,
+"texture": ExtResource("mw4")
+}],
+"loop": true,
+"name": &"walk",
+"speed": 6.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("mb1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("mb2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("mb3")
+}, {
+"duration": 1.0,
+"texture": ExtResource("mb4")
+}],
+"loop": true,
+"name": &"walk_back",
+"speed": 6.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("mc1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("mc2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("mc3")
+}, {
+"duration": 1.0,
+"texture": ExtResource("mc4")
+}],
+"loop": true,
+"name": &"walk_side",
+"speed": 6.0
+}]
 
 [sub_resource type="BoxMesh" id="BoxMesh_weapon"]
 size = Vector3(0.08, 0.08, 0.6)
 
 [sub_resource type="StandardMaterial3D" id="StdMat_weapon"]
 albedo_color = Color(0.3, 0.3, 0.3, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_3vyb7"]
-size = Vector3(1, 2, 0.5)
-
-[sub_resource type="StandardMaterial3D" id="StdMat_marine"]
-albedo_color = Color(0.22, 0.25, 0.32, 1)
-metallic = 0.4
-roughness = 0.6
 
 [node name="Player" type="Node3D" unique_id=2144696699]
 script = ExtResource("1_3vyb7")
@@ -30,9 +88,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.3)
 mesh = SubResource("BoxMesh_weapon")
 surface_material_override/0 = SubResource("StdMat_weapon")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=512431876]
+[node name="MeshInstance3D" type="AnimatedSprite3D" parent="." unique_id=512431876]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
-mesh = SubResource("BoxMesh_3vyb7")
-surface_material_override/0 = SubResource("StdMat_marine")
+sprite_frames = SubResource("SpriteFrames_marine")
+animation = &"walk"
+billboard = 1
+transparent = true
+shaded = true
+pixel_size = 0.028
+autoplay = "walk"
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=881050620]

@@ -33,7 +33,14 @@ func die() -> void:
 	snd.global_position = global_position
 	snd.play()
 	snd.finished.connect(func(): if is_instance_valid(snd): snd.queue_free())
-	queue_free()
+	# Play death animation then remove
+	var spr := get_node_or_null("MeshInstance3D") as AnimatedSprite3D
+	if spr:
+		spr.position.y = 0.8
+		spr.play(&"death")
+		spr.animation_finished.connect(func(): queue_free())
+	else:
+		queue_free()
 
 func take_turn() -> void:
 	if is_moving:

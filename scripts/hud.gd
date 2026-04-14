@@ -3,7 +3,7 @@ extends CanvasLayer
 # Panel size as fraction of screen width
 const PANEL_WIDTH_FRAC := 0.17
 const PANEL_ASPECT := 16.0 / 9.0
-const _REF_HEIGHT := 1080.0  # design resolution — all px values are tuned for this
+const _REF_HEIGHT := 1080.0 # design resolution — all px values are tuned for this
 
 # Each entry: {slot, panel, viewport, camera, name_label, hp_bar, dead_overlay, member, squad_number}
 var _panels: Array = []

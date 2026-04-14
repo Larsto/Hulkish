@@ -1,33 +1,80 @@
 [gd_scene format=3 uid="uid://cawcs6nhc7vkj"]
 
 [ext_resource type="Script" uid="uid://dlt0x2xgupmd4" path="res://scripts/enemy.gd" id="1_7p1mj"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemy/enemya1.png" id="ew1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemy/enemya2.png" id="ew2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemy/enemya3.png" id="ew3"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemy/enemya4.png" id="ew4"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemy/enemydeath1.png" id="ed1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemy/enemydeath2.png" id="ed2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemy/enemydeath3.png" id="ed3"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemy/enemydeath4.png" id="ed4"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemy/enemydeath5.png" id="ed5"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemy/enemydeath6.png" id="ed6"]
 
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_7p1mj"]
-radius = 0.4
-height = 3.0
-
-[sub_resource type="StandardMaterial3D" id="StdMat_enemy"]
-albedo_color = Color(0.22, 0.08, 0.35, 1)
-metallic = 0.1
-roughness = 0.6
+[sub_resource type="SpriteFrames" id="SpriteFrames_enemy"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("ew1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("ew2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("ew3")
+}, {
+"duration": 1.0,
+"texture": ExtResource("ew4")
+}],
+"loop": true,
+"name": &"walk",
+"speed": 6.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("ed1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("ed2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("ed3")
+}, {
+"duration": 1.0,
+"texture": ExtResource("ed4")
+}, {
+"duration": 1.0,
+"texture": ExtResource("ed5")
+}, {
+"duration": 1.0,
+"texture": ExtResource("ed6")
+}],
+"loop": false,
+"name": &"death",
+"speed": 8.0
+}]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_enemy"]
-radius = 0.4
-height = 3.0
+radius = 0.6
 
 [node name="Enemy" type="Node3D" unique_id=1177962928]
 script = ExtResource("1_7p1mj")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=437846732]
-position = Vector3(0, 1.5, 0)
-mesh = SubResource("CapsuleMesh_7p1mj")
-surface_material_override/0 = SubResource("StdMat_enemy")
-
+[node name="MeshInstance3D" type="AnimatedSprite3D" parent="." unique_id=437846732]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+pixel_size = 0.028
+billboard = 1
+shaded = true
+sprite_frames = SubResource("SpriteFrames_enemy")
+animation = &"walk"
+autoplay = "walk"
 
 [node name="Area3D" type="Area3D" parent="." unique_id=500000001]
-position = Vector3(0, 1.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
 collision_layer = 2
 collision_mask = 0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D" unique_id=500000002]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.23071289, 0)
 shape = SubResource("CapsuleShape3D_enemy")
