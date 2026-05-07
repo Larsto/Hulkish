@@ -266,7 +266,11 @@ func shoot_at_mouse(mouse_pos: Vector2) -> void:
 				obj_muzzle = obj_weapon.global_position + obj_weapon.global_transform.basis.z * -0.6
 			else:
 				obj_muzzle = obj_cam.global_position + obj_cam.global_transform.basis.z * -0.5
-			await _fire_projectile(obj_muzzle, target_pos_obj)
+			for i in 3:
+				if i > 0:
+					await get_tree().create_timer(0.05).timeout
+				var spread := Vector3(randf_range(-0.08, 0.08), randf_range(-0.04, 0.04), 0.0)
+				_fire_projectile(obj_muzzle, target_pos_obj + spread)
 		TurnManager.end_player_turn()
 		return
 	if not hit_node.is_in_group("enemies"):

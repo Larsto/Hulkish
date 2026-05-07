@@ -1,7 +1,21 @@
 [gd_resource type="MeshLibrary" format=3 uid="uid://cmjp5dhjvi6yx"]
 
+[ext_resource type="Texture2D" uid="uid://dyeb0ujmsjdqm" path="res://assets/texture/oily-tubework_albedo.png" id="wall_alb"]
+[ext_resource type="Texture2D" uid="uid://d3g1hgid25gtt" path="res://assets/texture/oily-tubework_ao.png" id="wall_ao"]
+[ext_resource type="Texture2D" uid="uid://by1y8viv1va7u" path="res://assets/texture/oily-tubework_metallic.png" id="wall_met"]
+[ext_resource type="Texture2D" uid="uid://bqy4fbrhgamg5" path="res://assets/texture/oily-tubework_normal-ogl.png" id="wall_nrm"]
+[ext_resource type="Texture2D" uid="uid://bs0dkuuuo4xnb" path="res://assets/texture/oily-tubework_roughness.png" id="wall_rgh"]
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8cxbt"]
-albedo_color = Color(0.23626831, 0.21871483, 0.19531491, 1)
+albedo_texture = ExtResource("wall_alb")
+metallic = 1.0
+metallic_texture = ExtResource("wall_met")
+roughness_texture = ExtResource("wall_rgh")
+normal_enabled = true
+normal_texture = ExtResource("wall_nrm")
+ao_enabled = true
+ao_texture = ExtResource("wall_ao")
+uv1_scale = Vector3(2, 2, 2)
 
 [sub_resource type="BoxMesh" id="BoxMesh_fxr3x"]
 material = SubResource("StandardMaterial3D_8cxbt")
